@@ -558,11 +558,15 @@ function _adjWeekday(dateStr,dir){const d=new Date(dateStr);do{d.setDate(d.getDa
 function wochentagKurz(dateStr){return["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(dateStr).getDay()];}
 function initials(s){return s.vorname[0]+s.nachname[0];}
 function getS(id){return schueler.find(s=>s.id===id);}
-// "Freie" Termine ohne Schülerkarte: Auffrischung (__auffrisch__:Name) und Vertretungsfahrt (__vertretung__:Name)
-function isFreiSid(sid){return !!sid&&(sid.startsWith("__auffrisch__")||sid.startsWith("__vertretung__"));}
+// "Freie" Termine ohne Schülerkarte: Auffrischung (__auffrisch__:Name), Vertretungsfahrt (__vertretung__:Name)
+// und Termine gelöschter Schüler (__ehemalig__:Name) – letztere bleiben für Kalender und Abrechnung erhalten.
+function isFreiSid(sid){return !!sid&&(sid.startsWith("__auffrisch__")||sid.startsWith("__vertretung__")||sid.startsWith("__ehemalig__"));}
 function isVertretungSid(sid){return !!sid&&sid.startsWith("__vertretung__");}
-function freiName(sid){return sid?sid.replace(/^__(auffrisch|vertretung)__:/,""):"";}
-function freiLabel(sid){return (isVertretungSid(sid)?"Vertretung: ":"Auffrischung: ")+freiName(sid);}
+function isEhemaligSid(sid){return !!sid&&sid.startsWith("__ehemalig__");}
+function freiName(sid){return sid?sid.replace(/^__(auffrisch|vertretung|ehemalig)__:/,""):"";}
+function freiArt(sid){return isVertretungSid(sid)?"Vertretung":isEhemaligSid(sid)?"Ehemalig":"Auffrischung";}
+function freiIcon(sid){return isVertretungSid(sid)?"replace":isEhemaligSid(sid)?"user-off":"user-check";}
+function freiLabel(sid){return freiArt(sid)+": "+freiName(sid);}
 function fmtDate(d){const p=d.split("-");return{day:parseInt(p[2]),mon:MONATE_K[parseInt(p[1])-1],year:p[0]};}
 function isWeekday(y,m,d){const dw=new Date(y,m-1,d).getDay();return dw>=1&&dw<=5;}
 function isBefore(y,m,d){return new Date(y,m-1,d)<START_DATE;}
@@ -752,7 +756,7 @@ function renderDashboard(dashDateOffset=0,fixedDate=null){
         const endZeitF=(()=>{const [h,m]=t.uhr.split(":").map(Number);const tot=h*60+m+t.min;return String(Math.floor(tot/60)%24).padStart(2,"0")+":"+String(tot%60).padStart(2,"0");})();
         const realIdxF=(termine[anzeigeDatum]||[]).findIndex(x=>x===t);
         const _elIdF=`swipe-dt-${anzeigeDatum}-${realIdxF}`;
-        const autoNF=isVertF?"":"Auffrischung";
+        const autoNF=(isVertF||isEhemaligSid(t.sid))?"":"Auffrischung";
         cardsHtml+=`${_wrapOpen}<div class="swipe-wrap" style="height:100%;margin-bottom:0">
           <div class="swipe-del-bg" onclick="_confirmDelDashTermin('${anzeigeDatum}',${realIdxF})"><i class="ti ti-trash"></i></div>
           <div class="swipe-item list-item" id="${_elIdF}" style="user-select:none;height:100%;box-shadow:0 12px 34px rgba(0,0,0,0.5);background:${hexF}"
@@ -760,9 +764,9 @@ function renderDashboard(dashDateOffset=0,fixedDate=null){
             oncontextmenu="event.preventDefault();showTerminActions('${anzeigeDatum}',${realIdxF},'')"
             ontouchstart="_lpStart(event,'${anzeigeDatum}',${realIdxF},'')"
             ontouchend="_lpEnd()" ontouchmove="_lpEnd()">
-            <div class="avatar" style="background:rgba(255,255,255,.22);color:${txF};flex-shrink:0"><i class="ti ti-${isVertF?'replace':'user-check'}" style="font-size:20px"></i></div>
+            <div class="avatar" style="background:rgba(255,255,255,.22);color:${txF};flex-shrink:0"><i class="ti ti-${freiIcon(t.sid)}" style="font-size:20px"></i></div>
             <div class="item-info"><div class="item-name" style="color:${txF}">${nameF}</div><div class="item-sub" style="color:${tx2F}">${t.uhr}–${endZeitF}Uhr · ${t.min} min${(t.notiz&&t.notiz.trim()!==autoNF)?" · "+t.notiz:""}</div></div>
-            <span class="badge" style="background:rgba(255,255,255,.25);color:${txF}">${isVertF?"Vertretung":"Auffrischung"}</span>
+            <span class="badge" style="background:rgba(255,255,255,.25);color:${txF}">${freiArt(t.sid)}</span>
             <i class="ti ti-chevron-right" style="color:${tx2F};font-size:18px"></i>
           </div>
         </div>${_wrapClose}`;
@@ -1029,19 +1033,50 @@ function handleTagTerminTap(elId,date,idx){
   if(el&&el.classList.contains("swiped")){el.style.transition="transform .2s ease";el.style.transform="translateX(0)";el.classList.remove("swiped");return;}
   showTagTerminActions(date,idx);
 }
+// Schüler löschen: Standard ist "Termine behalten" – die Termine werden auf
+// __ehemalig__:Name umgehängt und bleiben damit in Kalender, Abrechnung und PDF stehen.
+function _schuelerTermineZahl(sid){
+  let alle=0,geplant=0;
+  Object.entries(termine).forEach(([d,ts])=>ts.forEach(t=>{if(t.sid===sid){alle++;if(!_terminVorbei(d,t.uhr,t.min))geplant++;}}));
+  return {alle,geplant};
+}
 function confirmDelete(sid){
   const s=getS(sid);if(!s)return;
+  const z=_schuelerTermineZahl(sid);
+  if(!z.alle){
+    showModal({title:"Schüler löschen",msg:`${s.vorname} ${s.nachname} wirklich löschen? Es sind keine Termine eingetragen.`,btns:[
+      {label:"Löschen",danger:true,action:`_doDeleteSchueler('${sid}')`},
+      {label:"Abbrechen",action:"closeModal()"},
+    ]});
+    return;
+  }
   showModal({
     title:"Schüler löschen",
-    msg:`${s.vorname} ${s.nachname} wirklich löschen? Alle Termine dieses Schülers werden ebenfalls entfernt.`,
+    msg:`${s.vorname} ${s.nachname} löschen? ${z.alle} Termin${z.alle===1?"":"e"}${z.geplant?` (davon ${z.geplant} geplant)`:""} ${z.alle===1?"bleibt":"bleiben"} im Kalender und in der Abrechnung erhalten – der Lohn ändert sich nicht.`,
     btns:[
-      {label:"Löschen",danger:true,action:`_doDeleteSchueler('${sid}')`},
+      {label:"Löschen, Termine behalten",primary:true,action:`_doDeleteSchueler('${sid}')`},
+      {label:"Mit allen Terminen löschen",danger:true,action:`_confirmDeleteFull('${sid}')`},
+      {label:"Abbrechen",action:"closeModal()"},
+    ]
+  });
+}
+function _confirmDeleteFull(sid){
+  const s=getS(sid);if(!s)return;
+  const z=_schuelerTermineZahl(sid);
+  showModal({
+    title:"Wirklich alles löschen?",
+    msg:`${s.vorname} ${s.nachname} und ${z.alle} Termin${z.alle===1?"":"e"} werden entfernt. Die Abrechnung der betroffenen Monate ändert sich dadurch.`,
+    btns:[
+      {label:"Alles löschen",danger:true,action:`_doDeleteSchuelerFull('${sid}')`},
       {label:"Abbrechen",action:"closeModal()"},
     ]
   });
 }
 function _doDeleteSchueler(sid){
   closeModal();
+  const s=getS(sid);if(!s)return;
+  const neu="__ehemalig__:"+((s.vorname||"")+" "+(s.nachname||"")).trim().replace(/['"<>\\]/g,"");
+  Object.keys(termine).forEach(d=>{termine[d].forEach(t=>{if(t.sid===sid)t.sid=neu;});});
   schueler=schueler.filter(x=>x.id!==sid);
   saveAll();renderSchuelerListe();
 }
@@ -1225,17 +1260,7 @@ function saveSchueler(editSid,returnDate){
     renderDashSchueler(ns.id);
   }
 }
-function deleteSchueler(sid){
-  const s=getS(sid);if(!s)return;
-  showModal({
-    title:"Schüler löschen",
-    msg:`${s.vorname} ${s.nachname} wirklich löschen? Alle zugehörigen Termine werden ebenfalls entfernt.`,
-    btns:[
-      {label:"Löschen",danger:true,action:`_doDeleteSchuelerFull('${sid}')`},
-      {label:"Abbrechen",action:"closeModal()"},
-    ]
-  });
-}
+function deleteSchueler(sid){confirmDelete(sid);}
 function _doDeleteSchuelerFull(sid){
   closeModal();
   schueler=schueler.filter(x=>x.id!==sid);
@@ -1918,13 +1943,13 @@ function renderEditKalTermin(date,idx){
     </div>
     <div class="scroll">
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:4px">
-        ${isTheorie3?`<div class="avatar" style="background:rgba(0,0,0,0.06);color:var(--tx2)"><i class="ti ti-book" style="font-size:20px"></i></div>`:isAuffrisch3?`<div class="avatar" style="background:rgba(255,107,43,.15);color:var(--accent)">${isVertretungSid(t.sid)?'<i class="ti ti-replace" style="font-size:20px"></i>':'🔄'}</div>`:(s.foto?`<div class="avatar" style="overflow:hidden;flex-shrink:0"><img src="${s.foto}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/></div>`:`<div class="avatar av-${s.farbe}">${initials(s)}</div>`)}
+        ${isTheorie3?`<div class="avatar" style="background:rgba(0,0,0,0.06);color:var(--tx2)"><i class="ti ti-book" style="font-size:20px"></i></div>`:isAuffrisch3?`<div class="avatar" style="background:rgba(255,107,43,.15);color:var(--accent)">${isVertretungSid(t.sid)?'<i class="ti ti-replace" style="font-size:20px"></i>':isEhemaligSid(t.sid)?'<i class="ti ti-user-off" style="font-size:20px"></i>':'🔄'}</div>`:(s.foto?`<div class="avatar" style="overflow:hidden;flex-shrink:0"><img src="${s.foto}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/></div>`:`<div class="avatar av-${s.farbe}">${initials(s)}</div>`)}
         <div><div style="font-size:20px;font-weight:600">${isTheorie3?theorieTitel3:isAuffrisch3?auffrischName3:s.vorname+" "+s.nachname}</div>
         <div style="font-size:15px;color:var(--tx2)">${fd.day}. ${fd.mon} ${fd.year}</div></div>
       </div>
       <div><div class="sec-label">Termin</div>
       <div class="card">
-        ${isTheorie3?`<div class="card-row"><span class="card-label"><i class="ti ti-book"></i>Titel</span><input type="text" id="ekt-theorie-titel" value="${theorieTitel3}" style="flex:1;text-align:right;border:none;background:transparent;font-size:17px;color:var(--tx);outline:none"/></div>`:isAuffrisch3?`<div class="card-row"><span class="card-label"><i class="ti ti-${isVertretungSid(t.sid)?'replace':'user-check'}"></i>${isVertretungSid(t.sid)?'Vertretung':'Name'}</span><span style="flex:1;text-align:right;font-size:17px">${auffrischName3}</span></div>`:`<div class="card-row"><span class="card-label"><i class="ti ti-user"></i>Schüler</span>
+        ${isTheorie3?`<div class="card-row"><span class="card-label"><i class="ti ti-book"></i>Titel</span><input type="text" id="ekt-theorie-titel" value="${theorieTitel3}" style="flex:1;text-align:right;border:none;background:transparent;font-size:17px;color:var(--tx);outline:none"/></div>`:isAuffrisch3?`<div class="card-row"><span class="card-label"><i class="ti ti-${freiIcon(t.sid)}"></i>${isVertretungSid(t.sid)?'Vertretung':isEhemaligSid(t.sid)?'Ehemalig':'Name'}</span><span style="flex:1;text-align:right;font-size:17px">${auffrischName3}</span></div>`:`<div class="card-row"><span class="card-label"><i class="ti ti-user"></i>Schüler</span>
           <select id="ekt-sid">
             ${schueler.map(sc=>"<option value=\""+sc.id+"\" "+(sc.id===t.sid?"selected":"")+">"+sc.vorname+" "+sc.nachname+(sc.spitz?" «"+sc.spitz+"»":"")+"</option>").join("")}
           </select></div>`}
@@ -3142,10 +3167,6 @@ function renderAbrechnung(weekOffset=0){
   const maxMonthMin=sortedMonths[0]?.[1]||1;
   // Satz-Historie (neuester zuerst)
   const satzHistorie=getSatzHistorie().slice().sort((a,b)=>b.ab.localeCompare(a.ab));
-  // Kurzfristige Absagen getrennt ausweisen (in den Summen oben enthalten)
-  const ausWoche=getAusfallSumme(wocheInRange);
-  const ausMonat=getAusfallSumme(d=>d.startsWith(monatStr));
-  const ausJahr=getAusfallSumme(d=>d.startsWith(jahrStr));
   const nextMonthFirst=(()=>{const d=new Date(now.getFullYear(),now.getMonth()+1,1);return toKey(d.getFullYear(),d.getMonth()+1,d.getDate());})();
   const html=`<div class="screen active" id="scr-abrech">
     <div class="topbar">
@@ -3175,17 +3196,6 @@ function renderAbrechnung(weekOffset=0){
           <div style="font-size:25px;font-weight:700;color:#378ADD;margin-top:4px;white-space:nowrap">${fmtEuro(jahrEuro)}</div>
         </div>
       </div>
-      <!-- Ausfälle (kurzfristige Absagen) – in den Summen oben enthalten -->
-      ${(ausWoche.min||ausMonat.min||ausJahr.min)?`<div class="stat-card" style="margin-bottom:10px;border-left:4px solid #6E7480">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <i class="ti ti-calendar-x" style="font-size:19px;color:#6E7480"></i>
-          <span style="font-size:16px;font-weight:600;color:var(--tx)">Ausfälle · kurzfristig abgesagt</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:15px;color:var(--tx2);margin-bottom:4px"><span>Woche</span><span>${ausWoche.min?ausWoche.min+" min · "+fmtEuro(ausWoche.eur):"–"}</span></div>
-        <div style="display:flex;justify-content:space-between;font-size:15px;color:var(--tx2);margin-bottom:4px"><span>${moLang[now.getMonth()]}</span><span>${ausMonat.min?ausMonat.min+" min · "+fmtEuro(ausMonat.eur):"–"}</span></div>
-        <div style="display:flex;justify-content:space-between;font-size:15px;color:var(--tx2)"><span>${jahrStr}</span><span>${ausJahr.min?ausJahr.min+" min · "+fmtEuro(ausJahr.eur):"–"}</span></div>
-        <div style="font-size:13px;color:var(--tx3);margin-top:8px">In den Summen oben enthalten.</div>
-      </div>`:""}
       <!-- Woche Mo-Fr mit Navigation -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 2px">
         <button onclick="renderAbrechnung(${weekOffset-1})" style="background:none;border:none;cursor:pointer;color:var(--accent);font-size:25px;padding:4px 10px"><i class="ti ti-chevron-left"></i></button>
