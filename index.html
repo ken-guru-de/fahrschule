@@ -109,6 +109,7 @@ button{box-shadow:var(--shadow-sm);}
 .badge-BA{background:#e85510;color:white;}
 .badge-B197{background:#c44000;color:white;}
 .badge-B17{background:#27500A;color:white;}
+.badge-B7{background:#6D28D9;color:white;}
 .badge-umschreiber{background:rgba(59,130,246,0.16);color:#1D4ED8;border:1px solid rgba(59,130,246,0.35);font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:20px;flex-shrink:0;letter-spacing:.02em;display:inline-flex;align-items:center;gap:4px;}
 @media(prefers-color-scheme:dark){.badge-umschreiber{background:rgba(96,165,250,0.18);color:#93C5FD;border-color:rgba(96,165,250,0.4);}}
 .status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
@@ -186,7 +187,7 @@ button{box-shadow:var(--shadow-sm);}
 .cal-day.today .day-num{color:white;}
 .dot-row{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;}
 .cdot{width:6px;height:6px;border-radius:50%;}
-.cdot-r{background:#E24B4A;}.cdot-g{background:#4599DF;}.cdot-b{background:#14458C;}.cdot-x{background:#6E7480;}
+.cdot-v{background:#6D28D9;}.cdot-r{background:#E24B4A;}.cdot-g{background:#4599DF;}.cdot-b{background:#14458C;}.cdot-x{background:#6E7480;}
 .spacer-day{min-height:58px;}
 .woche-scroll{flex:1;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;touch-action:pan-x pan-y;}
 .woche-grid{display:grid;grid-template-columns:repeat(5,minmax(148px,1fr));gap:6px;padding:8px 8px 16px;}
@@ -201,6 +202,7 @@ button{box-shadow:var(--shadow-sm);}
 .wchip-g{background:#4599DF;}
 .wchip-r{background:#E24B4A;}
 .wchip-b{background:#14458C;}
+.wchip-v{background:#6D28D9;}
 .wchip-x{background:#6E7480;}
 .wchip-w{background:#F2F2F2;}
 .wchip-w .wc-time{color:#222;}
@@ -410,7 +412,7 @@ function showToast(id,msg){
   if(el&&msgEl){msgEl.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2000);}
 }
 const FARBEN=[{key:"blue",bg:"#B5D4F4",tx:"#0C447C"},{key:"teal",bg:"#9FE1CB",tx:"#085041"},{key:"purple",bg:"#CECBF6",tx:"#3C3489"},{key:"coral",bg:"#F5C4B3",tx:"#712B13"},{key:"green",bg:"#C0DD97",tx:"#27500A"},{key:"amber",bg:"#FAC775",tx:"#633806"}];
-let KLASSEN=["B","BA","B197","B17"];
+let KLASSEN=["B","BA","B197","B17","B7"];
 let PRUFORTE=["DEKRA Pankow","DEKRA Ferdi","DEKRA Globus","TÜV Hornbach"];
 const GRUNDFAHRAUFGABEN=[
   {key:"laengs",      label:"Einparken längs",          icon:"parkschild"},
@@ -443,7 +445,7 @@ const EINST_DEFAULT={
   minNormal:80,minTheorie:90,minPruef:100,
   sonder:{ueberland:{fahrt:225,anfahrt:0},autobahn:{fahrt:180,anfahrt:40},nacht:{fahrt:135,anfahrt:0}},
   prueforte:["DEKRA Pankow","DEKRA Ferdi","DEKRA Globus","TÜV Hornbach"],
-  klassen:["B","BA","B197","B17"],
+  klassen:["B","BA","B197","B17","B7"],
   pdfFahrschule:"Fahrschule Aras",pdfFahrlehrer:"",
   backupTage:14
 };
@@ -453,6 +455,9 @@ function _einstMerge(e){
   ["minNormal","minTheorie","minPruef","backupTage"].forEach(k=>{if(typeof e[k]==="number"&&isFinite(e[k])&&e[k]>=0)d[k]=e[k];});
   ["pdfFahrschule","pdfFahrlehrer"].forEach(k=>{if(typeof e[k]==="string")d[k]=e[k];});
   ["prueforte","klassen"].forEach(k=>{if(Array.isArray(e[k])){const a=e[k].filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim());if(a.length)d[k]=a;}});
+  // B7 kam im Dezember 2026 dazu: einmalig in eine schon gespeicherte Liste aufnehmen
+  if(!e.klassenB7&&d.klassen.indexOf("B7")<0)d.klassen.push("B7");
+  d.klassenB7=true;
   if(e.sonder&&typeof e.sonder==="object")Object.keys(d.sonder).forEach(k=>{const v=e.sonder[k];if(v&&typeof v==="object"){if(typeof v.fahrt==="number")d.sonder[k].fahrt=v.fahrt;if(typeof v.anfahrt==="number")d.sonder[k].anfahrt=v.anfahrt;}});
   return d;
 }
@@ -468,7 +473,7 @@ function _applyEinst(){
   PRUFORTE=EINST.prueforte.slice();
   SONDER.forEach(sf=>{sf.min=sonderMin(sf.key);});
   // Farbe für selbst angelegte Führerscheinklassen
-  const bekannt=["B","BA","B197","B17"];
+  const bekannt=["B","BA","B197","B17","B7"];
   let css="";KLASSEN.forEach(k=>{if(bekannt.indexOf(k)<0)css+=`.badge-${k}{background:#6E7480;color:white;}`;});
   let st=document.getElementById("klassen-css");
   if(!st){st=document.createElement("style");st.id="klassen-css";document.head.appendChild(st);}
@@ -541,7 +546,7 @@ function todayStr(){const t=new Date();return toKey(t.getFullYear(),t.getMonth()
 function gefahrenAnzahl(sid){
   let n=0;
   Object.entries(termine).forEach(([d,ts])=>ts.forEach(t=>{
-    if(t.sid===sid&&t.typ!=="pruef"&&!t.abgesagt&&_terminVorbei(d,t.uhr,t.min))n++;
+    if(t.sid===sid&&t.typ!=="pruef"&&t.typ!=="b7theorie"&&!t.abgesagt&&_terminVorbei(d,t.uhr,t.min))n++;
   }));
   return n;
 }
@@ -780,7 +785,7 @@ function renderDashboard(dashDateOffset=0,fixedDate=null){
         :notizLcT.includes('überland')?'ueberland'
         :notizLcT.includes('autobahn')?'autobahn'
         :notizLcT.includes('nacht')?'nacht':'';
-      const fieldHexT=t.abgesagt?"#6E7480":isPruefT?"#E24B4A":sonderTypT==='autobahn'?"#14458C":sonderTypT==='ueberland'?"#E8B923":sonderTypT==='nacht'?"#1A1A1A":"#4599DF";
+      const fieldHexT=t.abgesagt?"#6E7480":t.typ==="b7theorie"?"#6D28D9":isPruefT?"#E24B4A":sonderTypT==='autobahn'?"#14458C":sonderTypT==='ueberland'?"#E8B923":sonderTypT==='nacht'?"#1A1A1A":"#4599DF";
       const fieldTxtT=fieldHexT?((sonderTypT==='ueberland'&&!t.abgesagt)?"#141414":"#ffffff"):"";
       const fieldTxt2T=fieldHexT?((sonderTypT==='ueberland'&&!t.abgesagt)?"rgba(20,20,20,.75)":"rgba(255,255,255,.8)"):"";
       const endZeit=(()=>{const [h,m]=t.uhr.split(":").map(Number);const tot=h*60+m+t.min;return String(Math.floor(tot/60)%24).padStart(2,"0")+":"+String(tot%60).padStart(2,"0");})();
@@ -797,7 +802,7 @@ function renderDashboard(dashDateOffset=0,fixedDate=null){
           ${s.foto?`<div class="avatar" style="overflow:hidden;flex-shrink:0"><img src="${s.foto}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/></div>`:`<div class="avatar av-${s.farbe}">${initials(s)}</div>`}
           <div class="item-info"><div class="item-name" style="color:${fieldTxtT||"var(--tx)"}"><div class="item-name-first">${s.vorname}${nick}</div><div class="item-name-last" style="color:${fieldTxt2T||"var(--tx2)"}">${s.nachname}</div></div><div class="item-sub" style="color:${fieldTxt2T||"var(--tx2)"}">${t.uhr}–${endZeit}Uhr · ${t.min} min${isPruefT?(()=>{const _mp=(s.pruefungen||[]).find(p=>p.datum===anzeigeDatum);const _po=(_mp&&_mp.prufort)||s.prufort;const _ab=_mp&&_mp.abfahrt;return(_po?" · "+_po:"")+(_ab?" · ab "+_ab:"");})():""}${(t.notiz&&t.notiz.trim().toLowerCase()!=="prüfung")?" · "+t.notiz:""}</div></div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0">
-            ${isPruefT?`<span class="badge" style="background:#E24B4A;color:white">Prüfung</span>`:`<span class="badge badge-${s.klasse}">${s.klasse}</span>`}
+            ${isPruefT?`<span class="badge" style="background:#E24B4A;color:white">Prüfung</span>`:s.klasse==='B197'?(()=>{const _sc=Math.min(schaltCount(s),SCHALT_SOLL);const _ok=_sc>=SCHALT_SOLL;return `<span class="badge badge-B197" title="Schaltfahrstunden B197" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px${_ok?';background:#34C759':''}">B197<span style="font-size:13px;font-weight:600;opacity:.9;display:inline-flex;align-items:center;gap:1px">${_ok?'<i class="ti ti-check" style="font-size:14px"></i>':''}${_sc}/${SCHALT_SOLL}</span></span>`;})():`<span class="badge badge-${s.klasse}">${s.klasse}</span>`}
             <span class="badge" title="gefahrene Übungsstunden" style="background:${(sonderTypT==='ueberland'&&!t.abgesagt)?'rgba(0,0,0,.12)':'rgba(255,255,255,.28)'};color:${fieldTxtT||'var(--tx)'};font-size:13px;padding:2px 8px">${gefahrenAnzahl(s.id)} Std.</span>
           </div>
           <i class="ti ti-chevron-right" style="color:${fieldTxt2T||"var(--tx3)"};font-size:18px"></i>
@@ -1429,6 +1434,7 @@ function renderCalGrid(){
       t.slice(0,6).forEach(e=>{
         let cls="cdot-g";
         if(e.abgesagt)cls="cdot-x";
+        else if(e.typ==="b7theorie")cls="cdot-v";
         else if(e.typ==="pruef")cls="cdot-r";
         else if(e.typ==="ueberland"||e.typ==="autobahn"||e.typ==="nacht")cls="cdot-b";
         const dot=document.createElement("div");
@@ -1494,6 +1500,7 @@ function renderWochenAnsicht(anker){
         let cls="wchip-g";
         if(e.abgesagt)cls="wchip-x";
         else if(isTheorie)cls="wchip-w";
+        else if(e.typ==="b7theorie")cls="wchip-v";
         else if(e.typ==="pruef")cls="wchip-r";
         else if(e.typ==="ueberland")cls="wchip-y";
         else if(e.typ==="nacht")cls="wchip-k";
@@ -1629,6 +1636,7 @@ function renderNeuKalTermin(date){
             <option value="auffrisch">Auffrischung</option>
             <option value="vertretung">Vertretung</option>
             <option value="theorie">Theorie</option>
+            <option value="b7theorie">Theorie B7 (Schüler)</option>
           </select>
         </div>
         <div class="card-row" id="kal-prufort-row" style="display:none">
@@ -1677,6 +1685,7 @@ function setKTyp(typ){
   if(typ==="pruef")AppState.kal.min=EINST.minPruef;
   else if(typ==="ueberland"||typ==="autobahn"||typ==="nacht")AppState.kal.min=sonderMin(typ);
   else if(typ==="theorie")AppState.kal.min=EINST.minTheorie;
+  else if(typ==="b7theorie")AppState.kal.min=B7_MIN;
   else AppState.kal.min=EINST.minNormal;
   const el=document.getElementById("kal-min-disp");if(el)el.textContent=AppState.kal.min+" min";
   const pf=document.getElementById("kal-prufort-row");
@@ -1770,7 +1779,7 @@ function saveKalTermin(date){
   if(!termine[date])termine[date]=[];
   const knotiz=document.getElementById('k-notiz');const notizVal=knotiz?knotiz.value.trim():'';
   const ksf2=AppState.kal.sonderKey;const ktyp2=AppState.kal.typ||'normal';
-  const autoN=ktyp2==='pruef'?'Prüfung':ktyp2==='auffrisch'?'Auffrischung':ktyp2==='ueberland'?'Überlandfahrt':ktyp2==='autobahn'?'Autobahnfahrt':ktyp2==='nacht'?'Nachtfahrt':'';
+  const autoN=ktyp2==='pruef'?'Prüfung':ktyp2==='auffrisch'?'Auffrischung':ktyp2==='ueberland'?'Überlandfahrt':ktyp2==='autobahn'?'Autobahnfahrt':ktyp2==='nacht'?'Nachtfahrt':ktyp2==='b7theorie'?'Theorie B7':'';
   // Store typ in termin for reliable sync
   const kalTypStr=ktyp2;
   termine[date].push({sid,uhr,min,notiz:notizVal||autoN,typ:kalTypStr||ktyp2||''});
@@ -1971,6 +1980,7 @@ function renderEditKalTermin(date,idx){
             <button class="pill ${t.typ==='autobahn'?'active':''}" id="ektyp-autobahn" onclick="setEKTyp('autobahn')">Autobahn</button>
             <button class="pill ${t.typ==='nacht'?'active':''}" id="ektyp-nacht" onclick="setEKTyp('nacht')">Nacht</button>
             <button class="pill ${t.typ==='auffrisch'?'active':''}" id="ektyp-auffrisch" onclick="setEKTyp('auffrisch')">Auffrisch.</button>
+            ${(t.typ==='b7theorie'||(s&&s.klasse==='B7'))?`<button class="pill ${t.typ==='b7theorie'?'active':''}" id="ektyp-b7theorie" onclick="setEKTyp('b7theorie')">Theorie B7</button>`:''}
           </div>
         </div>
         <div class="card-row"><span class="card-label"><i class="ti ti-hourglass"></i>Minuten</span>
@@ -2016,9 +2026,10 @@ function ektUpdateEnd(){
 
 function setEKTyp(typ){
   AppState.et.typ=typ;
-  ["normal","pruef","ueberland","autobahn","nacht","auffrisch"].forEach(t=>{const el=document.getElementById("ektyp-"+t);if(el)el.classList.toggle("active",t===typ);});
+  ["normal","pruef","ueberland","autobahn","nacht","auffrisch","b7theorie"].forEach(t=>{const el=document.getElementById("ektyp-"+t);if(el)el.classList.toggle("active",t===typ);});
   if(typ==="normal"||typ==="auffrisch")AppState.et.min=EINST.minNormal;
   else if(typ==="pruef")AppState.et.min=EINST.minPruef;
+  else if(typ==="b7theorie")AppState.et.min=B7_MIN;
   else if(typ==="ueberland"||typ==="autobahn"||typ==="nacht")AppState.et.min=sonderMin(typ);
   const el=document.getElementById("et-min-disp");if(el)el.textContent=AppState.et.min+" min";
   ektUpdateEnd();
@@ -2340,6 +2351,124 @@ function schaltCardHTML(sid,addDatum,ctx){
     </div>`;
 }
 
+
+// ── B7-THEORIE ──────────────────────────────────────────────────────────────
+// B7-Schüler bekommen Theorieeinheiten à 90 min mit je 3 Themen, die Alfred
+// selbst einträgt. Jede Einheit ist ein normaler Kalendertermin des Schülers
+// mit typ:"b7theorie" und themen:[t1,t2,t3] – damit zählt sie in Abrechnung
+// und Monats-PDF wie jede andere Stunde (bezahlt nach Minuten).
+const B7_THEMEN=3,B7_MIN=90,B7_THEMEN_SOLL=14;
+const B7_EINH_SOLL=Math.ceil(B7_THEMEN_SOLL/B7_THEMEN); // 5 Einheiten
+function _b7Termine(sid){
+  const out=[];
+  Object.entries(termine).forEach(([d,ts])=>ts.forEach((t,i)=>{if(t.sid===sid&&t.typ==="b7theorie")out.push({datum:d,idx:i,t});}));
+  return out.sort((a,b)=>a.datum.localeCompare(b.datum)||a.t.uhr.localeCompare(b.t.uhr));
+}
+// Vorschläge: alle bisher eingetragenen Themen (über alle Termine)
+function _b7Vorschlaege(){
+  const set=new Set();
+  Object.values(termine).forEach(ts=>ts.forEach(t=>{if(t.typ==="b7theorie")(t.themen||[]).forEach(x=>{if(x&&x.trim())set.add(x.trim());});}));
+  return Array.from(set).sort((a,b)=>a.localeCompare(b,"de"));
+}
+// date/idx = vorhandener Termin; date="" → neue Einheit
+function b7Dialog(sid,date,idx,defaultDatum,ctx){
+  const s=getS(sid);if(!s)return;
+  const neu=!date;
+  const t=neu?{uhr:"09:00",min:B7_MIN,themen:["","",""]}:(termine[date]||[])[idx];
+  if(!t)return;
+  const datum=neu?(defaultDatum||todayStr()):date;
+  const inpSt="width:100%;padding:12px 14px;border:1.5px solid var(--br2);border-radius:var(--r-md);background:var(--bg);color:var(--tx);font-size:17px;font-family:inherit;box-sizing:border-box";
+  const lbl=x=>`<div style="font-size:14px;color:var(--tx3);margin-bottom:4px">${x}</div>`;
+  const opts=_b7Vorschlaege().map(x=>`<option value="${escH(x)}"></option>`).join("");
+  let felder="";
+  for(let i=0;i<B7_THEMEN;i++){
+    felder+=`<div style="margin-top:10px">${lbl("Thema "+(i+1))}<input type="text" id="b7-thema-${i}" list="b7-themen-list" value="${escH((t.themen||[])[i]||"")}" placeholder="Thema eintragen" autocapitalize="sentences" style="${inpSt}"/></div>`;
+  }
+  const btns=[{label:neu?"Eintragen":"Speichern",primary:true,action:`_b7Save('${sid}','${date}',${idx},'${ctx}')`}];
+  if(!neu)btns.push({label:"Einheit löschen",danger:true,action:`_b7Delete('${sid}','${date}',${idx},'${ctx}')`});
+  btns.push({label:"Abbrechen",action:"closeModal()"});
+  showModal({
+    title:neu?"B7-Theorie eintragen":"B7-Theorie bearbeiten",
+    msg:`<div style="text-align:left"><div style="display:flex;gap:8px"><div style="flex:1.4">${lbl("Datum")}<input type="date" id="b7-datum" value="${datum}" style="${inpSt}"/></div><div style="flex:1">${lbl("Beginn · "+(t.min||B7_MIN)+" min")}<input type="time" step="300" id="b7-uhr" value="${t.uhr}" style="${inpSt}"/></div></div>${felder}</div><datalist id="b7-themen-list">${opts}</datalist>`,
+    btns
+  });
+}
+function _b7Save(sid,date,idx,ctx){
+  const s=getS(sid);if(!s)return;
+  const d=(document.getElementById("b7-datum")||{}).value||"";
+  const uhr=(document.getElementById("b7-uhr")||{}).value||"";
+  if(!d||!uhr)return;
+  const themen=[];for(let i=0;i<B7_THEMEN;i++){const el=document.getElementById("b7-thema-"+i);themen.push(el?el.value.trim():"");}
+  let entry;
+  if(!date){
+    entry={sid,uhr,min:B7_MIN,notiz:"Theorie B7",typ:"b7theorie",themen};
+  } else {
+    entry=(termine[date]||[])[idx];if(!entry)return;
+    termine[date].splice(idx,1);if(!termine[date].length)delete termine[date];
+    entry.uhr=uhr;entry.themen=themen;
+  }
+  if(!termine[d])termine[d]=[];
+  termine[d].push(entry);
+  termine[d].sort((a,b)=>a.uhr.localeCompare(b.uhr));
+  saveAll();closeModal();
+  if(navigator.vibrate)navigator.vibrate(8);
+  // Aus der Termin-Detailansicht: Index kann sich verschoben haben → neu suchen
+  if(ctx&&ctx.indexOf('tag|')===0){const i2=termine[d].indexOf(entry);if(i2>=0){renderTerminDetail(d,i2);return;}}
+  if(ctx&&ctx.indexOf('tag|')===0){renderTagAnsicht(d);return;}
+  renderDashSchueler(sid);
+}
+function _b7Delete(sid,date,idx,ctx){
+  showModal({title:"Einheit löschen?",msg:"Der Theorie-Termin wird aus Kalender und Abrechnung entfernt.",btns:[
+    {label:"Löschen",danger:true,action:`_b7DoDelete('${sid}','${date}',${idx},'${ctx}')`},
+    {label:"Abbrechen",action:"closeModal()"}
+  ]});
+}
+function _b7DoDelete(sid,date,idx,ctx){
+  if(!termine[date]||!termine[date][idx])return;
+  termine[date].splice(idx,1);if(!termine[date].length)delete termine[date];
+  saveAll();closeModal();
+  if(ctx&&ctx.indexOf('tag|')===0)renderTagAnsicht(date);else renderDashSchueler(sid);
+}
+function b7CardHTML(sid,addDatum,ctx){
+  const s=getS(sid);if(!s)return"";
+  const arr=_b7Termine(sid);
+  const col="#6D28D9";
+  const sumMin=arr.reduce((a,x)=>a+(x.t.min||0),0);
+  const list=arr.map((x,i)=>{
+    const f=fmtDate(x.datum);
+    const vorbei=_terminVorbei(x.datum,x.t.uhr,x.t.min);
+    const th=(x.t.themen||[]).concat(["","",""]).slice(0,B7_THEMEN).map((t,j)=>`<div style="font-size:15px;color:${t?'var(--tx)':'var(--tx3)'};padding:2px 0 2px 26px">${j+1}. ${t?escH(t):'–'}</div>`).join("");
+    return `<div onclick="b7Dialog('${sid}','${x.datum}',${x.idx},'','${ctx}')" style="padding:10px 0;border-bottom:1px solid var(--br);cursor:pointer">
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;color:var(--tx)">
+        <span><i class="ti ${vorbei?'ti-circle-check':'ti-clock'}" style="color:${vorbei?'#34C759':col};margin-right:8px;font-size:18px;vertical-align:-2px"></i>${i+1}. Einheit · ${f.day}. ${f.mon} · ${x.t.uhr}</span>
+        <i class="ti ti-pencil" style="color:var(--tx3);font-size:17px"></i>
+      </div>${th}</div>`;
+  }).join("");
+  // Fortschritt: Themen in vergangenen Einheiten = erledigt, in geplanten = vorgemerkt
+  let erl=0,gepl=0;
+  arr.forEach(x=>{const n=(x.t.themen||[]).filter(t=>t&&t.trim()).length;if(_terminVorbei(x.datum,x.t.uhr,x.t.min))erl+=n;else gepl+=n;});
+  erl=Math.min(erl,B7_THEMEN_SOLL);gepl=Math.min(gepl,B7_THEMEN_SOLL-erl);
+  const fertig=erl>=B7_THEMEN_SOLL;
+  const hc=fertig?'#34C759':col;
+  const segs=Array.from({length:B7_THEMEN_SOLL},(_,i)=>`<div style="flex:1;height:9px;border-radius:5px;background:${i<erl?hc:i<erl+gepl?'rgba(109,40,217,.28)':'var(--bg3)'}"></div>`).join('');
+  const einhErl=arr.filter(x=>_terminVorbei(x.datum,x.t.uhr,x.t.min)).length;
+  const info=fertig
+    ?`<div style="margin-top:12px;padding:11px 14px;border-radius:12px;background:rgba(52,199,89,.13);color:#34C759;font-weight:600;font-size:15px;text-align:center"><i class="ti ti-circle-check"></i> Alle ${B7_THEMEN_SOLL} Themen erledigt</div>`
+    :`<button class="btn-full" style="background:${col};color:#fff;border:none;margin-top:12px" onclick="b7Dialog('${sid}','',0,'${addDatum}','${ctx}')"><i class="ti ti-plus"></i> Theorie eintragen</button>`;
+  return `<div class="card" style="margin-bottom:12px;border-left:3px solid ${hc}">
+      <div class="card-row" style="padding:14px 16px;border-bottom:1px solid var(--br)">
+        <span style="display:flex;align-items:center;gap:9px;font-size:17px;font-weight:600"><i class="ti ${fertig?'ti-circle-check':'ti-school'}" style="font-size:22px;color:${hc}"></i>Theorie B7</span>
+        <span style="margin-left:auto;display:flex;align-items:baseline;font-size:19px;font-weight:700;color:${hc}">${erl}<span style="font-size:14px;color:var(--tx3);font-weight:500">/${B7_THEMEN_SOLL} Themen</span></span>
+      </div>
+      <div style="padding:14px 16px">
+        <div style="display:flex;gap:3px">${segs}</div>
+        <div style="font-size:14px;color:var(--tx3);margin:7px 0 ${list?'4px':'10px'}">${einhErl}/${B7_EINH_SOLL} Einheiten · ${sumMin} min${gepl?` · ${gepl} Themen geplant`:''}</div>
+        ${list||`<div style="font-size:15px;color:var(--tx3)">Noch keine Theorieeinheit eingetragen.</div>`}
+        ${info}
+      </div>
+    </div>`;
+}
+
 function renderTerminDetail(date,idx){
   const e=(termine[date]||[])[idx];if(!e)return;
   const s=getS(e.sid);if(!s)return;
@@ -2348,8 +2477,9 @@ function renderTerminDetail(date,idx){
   const dow=wt[new Date(date).getDay()];
   const isPruef=e.typ==="pruef";
   const isSonder=e.typ==="ueberland"||e.typ==="autobahn"||e.typ==="nacht";
-  const typLabel=(isPruef?"Prüfung":isSonder?{ueberland:"Überlandfahrt",autobahn:"Autobahnfahrt",nacht:"Nachtfahrt"}[e.typ]||e.typ:"Fahrstunde")+(e.abgesagt?" · kurzfristig abgesagt":"");
-  const barCol=e.abgesagt?"#6E7480":isPruef?"#E24B4A":isSonder?"#14458C":"#4599DF";
+  const isB7T=e.typ==="b7theorie";
+  const typLabel=(isB7T?"Theorie B7":isPruef?"Prüfung":isSonder?{ueberland:"Überlandfahrt",autobahn:"Autobahnfahrt",nacht:"Nachtfahrt"}[e.typ]||e.typ:"Fahrstunde")+(e.abgesagt?" · kurzfristig abgesagt":"");
+  const barCol=e.abgesagt?"#6E7480":isB7T?"#6D28D9":isPruef?"#E24B4A":isSonder?"#14458C":"#4599DF";
   const gfaCount=GRUNDFAHRAUFGABEN.filter(g=>((s.gfa||{})[g.key]||0)>0).length;
   const notizText=(s.notizen&&s.notizen.length)?s.notizen.map(n=>n.text).join('\n'):'';
 
@@ -2370,6 +2500,7 @@ function renderTerminDetail(date,idx){
       </div>
 
       ${s.klasse==='B197'?schaltCardHTML(e.sid,date,'tag|'+date+'|'+idx):''}
+      ${(s.klasse==='B7'||e.typ==='b7theorie')?b7CardHTML(e.sid,date,'tag|'+date+'|'+idx):''}
 
       <!-- GFA & Notizen als Buttons -->
       <button class="btn-full" style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;padding:16px" onclick="renderSchuelerGFA('${e.sid}','${date}')">
@@ -2727,8 +2858,8 @@ function renderDashSchueler(sid,returnDate){
   })();
 
   // Counts
-  const gefahren=Object.entries(termine).flatMap(([d,ts])=>ts.filter(t=>t.sid===sid&&_terminVorbei(d,t.uhr,t.min)));
-  const geplant=Object.entries(termine).flatMap(([d,ts])=>ts.filter(t=>t.sid===sid&&!_terminVorbei(d,t.uhr,t.min)));
+  const gefahren=Object.entries(termine).flatMap(([d,ts])=>ts.filter(t=>t.sid===sid&&t.typ!=="b7theorie"&&_terminVorbei(d,t.uhr,t.min)));
+  const geplant=Object.entries(termine).flatMap(([d,ts])=>ts.filter(t=>t.sid===sid&&t.typ!=="b7theorie"&&!_terminVorbei(d,t.uhr,t.min)));
 
   // Sonderfahrten
   const SONDER_DEF=[{key:'ueberland',label:'Überland',icon:'ti-road'},{key:'autobahn',label:'Autobahn',icon:'ti-road-sign'},{key:'nacht',label:'Nacht',icon:'ti-moon'}];
@@ -2793,6 +2924,7 @@ function renderDashSchueler(sid,returnDate){
       </div>
 
       ${s.klasse==='B197'?schaltCardHTML(sid,td,'dash'):''}
+      ${s.klasse==='B7'?b7CardHTML(sid,td,'dash'):''}
 
       <!-- GFA & Notizen als Buttons -->
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;margin-bottom:12px">
