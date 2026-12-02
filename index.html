@@ -3459,45 +3459,28 @@ function renderJahresAbrechnung(year){
 // bereits abgerechnete/vergangene Termine verändert.
 function _satzCardHTML(){
   const satz=getAbrechnungSatz();
-  const now=new Date();
-  const satzHistorie=getSatzHistorie().slice().sort((a,b)=>b.ab.localeCompare(a.ab));
-  const nextMonthFirst=(()=>{const d=new Date(now.getFullYear(),now.getMonth()+1,1);return toKey(d.getFullYear(),d.getMonth()+1,d.getDate());})();
+  const hist=getSatzHistorie().slice().sort((a,b)=>b.ab.localeCompare(a.ab));
   return `<div class="card">
         <div class="card-row">
           <span class="card-label"><i class="ti ti-currency-euro"></i>Aktueller Satz</span>
-          <span style="flex:1;text-align:right;font-size:17px;font-weight:600;color:var(--tx)">${satz}\u00a0\u20ac / 60 min</span>
+          <span style="flex:1;text-align:right;font-size:17px;font-weight:600;color:var(--tx)">${satz} € / 60 min</span>
         </div>
-        <div class="card-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px">
-          <span class="card-label" style="margin-bottom:2px"><i class="ti ti-calendar-plus"></i>Neuer Satz g\u00fcltig ab</span>
-          <div style="display:flex;gap:8px">
-            <input type="date" id="satz-ab-datum" value="${nextMonthFirst}" style="flex:1.3;border:.5px solid var(--br2);border-radius:6px;background:var(--bg2);font-size:16px;color:var(--tx);padding:8px"/>
-            <select id="satz-input"
-              style="width:100px;text-align:center;border:.5px solid var(--br2);border-radius:6px;background:var(--bg2);font-size:16px;color:var(--tx);padding:8px">
-              ${(()=>{const opts=new Set();for(let v=10;v<=80;v+=0.5)opts.add(v);opts.add(satz);return Array.from(opts).sort((a,b)=>a-b).map(v=>`<option value="${v}" ${v===satz?"selected":""}>${v}</option>`).join("");})()}
-            </select>
-          </div>
-          <button class="btn-full" style="min-height:44px;padding:10px" onclick="saveSatzAbDatum()"><i class="ti ti-check"></i> Speichern</button>
-        </div>
-        ${satzHistorie.length>1?satzHistorie.map(e=>{const fd=fmtDate(e.ab);return`<div class="card-row">
-          <span class="card-label" style="font-weight:400;color:var(--tx2)">ab ${fd.day}. ${fd.mon} ${fd.year}</span>
-          <span style="flex:1;text-align:right;font-size:15px;color:var(--tx2)">${e.satz}\u00a0\u20ac</span>
-          <button class="t-del" style="margin-left:6px" onclick="confirmDelSatzEintrag('${e.ab}')"><i class="ti ti-trash"></i></button>
-        </div>`;}).join(""):""}
+        ${hist.map(e=>{const fd=fmtDate(e.ab);const lbl=e.ab<="2000-12-31"?"bis dahin":`ab ${fd.day}. ${fd.mon} ${fd.year}`;return`<div class="card-row">
+          <span class="card-label" style="font-weight:400;color:var(--tx2)">${lbl}</span>
+          <span style="flex:1;text-align:right;font-size:15px;color:var(--tx2)">${e.satz} €</span>
+        </div>`;}).join("")}
+        <div class="card-row" style="font-size:13px;color:var(--tx3)"><i class="ti ti-lock" style="margin-right:6px"></i>Fest eingestellt – Änderung über Claude</div>
       </div>`;
 }
+// Stundensatz ist FEST eingestellt (Alfreds Wunsch 02.12.2026): in der App nicht änderbar,
+// ein Backup-Import überschreibt ihn nicht. Änderungen nur hier im Code (Eintrag anhängen, aufsteigend nach Datum).
 function getSatzHistorie(){
-  try{
-    const raw=localStorage.getItem("fs_satz_historie");
-    if(raw){
-      const arr=JSON.parse(raw);
-      if(Array.isArray(arr)&&arr.length)return arr.slice().sort((a,b)=>a.ab.localeCompare(b.ab));
-    }
-  }catch(e){}
-  // Migration: bisherigen Einzelwert übernehmen, gilt ab Beginn für alle bestehenden Termine
-  const alt=parseFloat(localStorage.getItem("fs_satz")||"25");
-  return [{ab:"2000-01-01",satz:alt}];
+  return [
+    {ab:"2000-01-01",satz:25},
+    {ab:"2026-09-01",satz:28}
+  ];
 }
-function saveSatzHistorie(arr){localStorage.setItem("fs_satz_historie",JSON.stringify(arr.slice().sort((a,b)=>a.ab.localeCompare(b.ab))));}
+function saveSatzHistorie(arr){/* fest eingestellt – bewusst ohne Wirkung */}
 function getSatzFuerDatum(ds){
   const hist=getSatzHistorie();
   let s=hist[0].satz;
